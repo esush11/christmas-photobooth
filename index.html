@@ -113,7 +113,7 @@
   <canvas id="bg"></canvas>
   <div id="scene">
     <div id="slide"><div id="print"></div></div>
-    <canvas id="env" width="700" height="460"></canvas>
+    <canvas id="env" width="700" height="620"></canvas>
   </div>
   <div id="actions">
     <button class="btn" id="dlStrip">download strip</button>
@@ -675,10 +675,10 @@ function fitScene() { // whole strip + envelope on one screen, no scrolling
   if (!stripCanvas) return;
   const ar = stripCanvas.height / stripCanvas.width, avail = innerHeight - 14 - ($('actions').offsetHeight || 92) - 6;
   $('result').style.paddingBottom = ($('actions').offsetHeight || 92) + 8 + 'px';
-  const sw = Math.max(120, Math.min(avail / (ar + .5), innerWidth * .6, 640));
+  const sw = Math.max(120, Math.min(avail / (ar + .72), innerWidth * .6, 640));
   stripCanvas.style.width = sw + 'px';
-  const ew = sw * 1.5, env = $('env');
-  env.style.width = ew + 'px'; env.style.marginTop = -(ew * 460 / 700 * .5) + 'px';
+  const ew = sw * 1.6, env = $('env');
+  env.style.width = ew + 'px'; env.style.marginTop = -(ew * 620 / 700 * .5) + 'px';
   $('scene').style.width = ew + 'px';
 }
 addEventListener('resize', () => { if (!$('result').classList.contains('hidden')) { drawScene(); fitScene(); } });
@@ -715,19 +715,19 @@ function drawScene() {
   const v = c.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(30,24,20,.35)');
   c.fillStyle = v; c.fillRect(0, 0, w, h);
   // envelope
-  const e = $('env').getContext('2d'), W = 700, H = 460; e.clearRect(0, 0, W, H);
+  const e = $('env').getContext('2d'), W = 700, H = 620; e.clearRect(0, 0, W, H);
   e.fillStyle = '#9d2028'; e.beginPath(); e.moveTo(20, 130); e.lineTo(680, 130); e.lineTo(350, 8); e.closePath(); e.fill();
-  const eg = e.createLinearGradient(0, 130, 0, 452); eg.addColorStop(0, '#c4303a'); eg.addColorStop(1, '#a8242d');
-  e.fillStyle = eg; e.fillRect(20, 130, 660, 322);
-  e.fillStyle = '#d03b44'; e.beginPath(); e.moveTo(20, 130); e.lineTo(20, 452); e.lineTo(350, 300); e.closePath(); e.fill();
-  e.beginPath(); e.moveTo(680, 130); e.lineTo(680, 452); e.lineTo(350, 300); e.closePath(); e.fill();
-  e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 452); e.lineTo(680, 452); e.lineTo(350, 300); e.closePath(); e.fill();
-  e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 452); e.lineTo(350, 300); e.lineTo(680, 452); e.moveTo(20, 130); e.lineTo(350, 300); e.lineTo(680, 130); e.stroke();
-  const rr = mulberry(4); for (let i = 0; i < 2600; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 8 + rr() * 444, 1.6, 1.6); }
+  const eg = e.createLinearGradient(0, 130, 0, 612); eg.addColorStop(0, '#c4303a'); eg.addColorStop(1, '#a8242d');
+  e.fillStyle = eg; e.fillRect(20, 130, 660, 482);
+  e.fillStyle = '#d03b44'; e.beginPath(); e.moveTo(20, 130); e.lineTo(20, 612); e.lineTo(350, 385); e.closePath(); e.fill();
+  e.beginPath(); e.moveTo(680, 130); e.lineTo(680, 612); e.lineTo(350, 385); e.closePath(); e.fill();
+  e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 612); e.lineTo(680, 612); e.lineTo(350, 385); e.closePath(); e.fill();
+  e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 612); e.lineTo(350, 385); e.lineTo(680, 612); e.moveTo(20, 130); e.lineTo(350, 385); e.lineTo(680, 130); e.stroke();
+  const rr = mulberry(4); for (let i = 0; i < 2600; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 8 + rr() * 604, 1.6, 1.6); }
   const to = $('to').value.trim(), from = $('from').value.trim();
   const lab = (to || from) ? [to ? `for ${to}` : SETS[setKey].title.toLowerCase(), from ? `love, ${from}` : 'with love']
     : setKey === 'classic' ? ['merry christmas', 'love always'] : ['last christmas', 'every christmas'];
-  e.save(); e.translate(350, 384); e.rotate(-.012);
+  e.save(); e.translate(350, 520); e.rotate(-.012);
   e.shadowColor = 'rgba(40,0,8,.4)'; e.shadowBlur = 8; e.shadowOffsetY = 3; e.fillStyle = '#f4efe4'; e.fillRect(-200, -52, 400, 104); e.shadowColor = 'transparent';
   e.strokeStyle = 'rgba(96,86,76,.7)'; e.lineWidth = 1.6; e.setLineDash([7, 5]); e.strokeRect(-190, -43, 380, 86); e.setLineDash([]);
   e.fillStyle = '#2b2b3a'; e.textAlign = 'center';
