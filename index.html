@@ -416,14 +416,14 @@ function dreamy(c, now) {
   bloomX.drawImage(stage, 0, 0, bloomC.width, bloomC.height);
   c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
   c.globalCompositeOperation = 'screen'; c.globalAlpha = .38; c.drawImage(bloomC, 0, 0, SW, SH); // soft glow
-  c.globalAlpha = .5; c.globalCompositeOperation = 'saturation'; c.fillStyle = 'hsl(0,0%,50%)'; c.fillRect(0, 0, SW, SH); // muted colour
-  c.globalAlpha = 1; c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(58,126,92,.6)'; c.fillRect(0, 0, SW, SH); // green-teal cast
+  c.globalAlpha = .42; c.globalCompositeOperation = 'saturation'; c.fillStyle = 'hsl(0,0%,50%)'; c.fillRect(0, 0, SW, SH); // muted colour
+  c.globalAlpha = 1; c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(255,214,190,.3)'; c.fillRect(0, 0, SW, SH); // warm cream highlights
   c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3; if (haveFrame) c.drawImage(vidC, 0, 0); c.globalAlpha = 1; // film contrast
-  c.globalCompositeOperation = 'overlay'; c.fillStyle = 'rgba(255,118,108,.09)'; c.fillRect(0, 0, SW, SH); // keep reds warm
-  c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,42,40,.13)'; c.fillRect(0, 0, SW, SH); // faded blacks
+  c.globalCompositeOperation = 'overlay'; c.fillStyle = 'rgba(255,110,100,.07)'; c.fillRect(0, 0, SW, SH); // keep reds warm
+  c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,50,46,.15)'; c.fillRect(0, 0, SW, SH); // faded blacks, a hint of cool shadow
   c.globalCompositeOperation = 'source-over';
   const v = c.createRadialGradient(SW / 2, SH / 2, SH * .3, SW / 2, SH / 2, SW * .6);
-  v.addColorStop(0, 'rgba(12,30,24,0)'); v.addColorStop(1, 'rgba(12,30,24,.58)');
+  v.addColorStop(0, 'rgba(24,14,12,0)'); v.addColorStop(1, 'rgba(24,14,12,.5)');
   c.fillStyle = v; c.fillRect(0, 0, SW, SH);
   c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3;
   const ox = Math.floor(Math.random() * 256), oy = Math.floor(Math.random() * 256);
