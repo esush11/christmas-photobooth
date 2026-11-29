@@ -17,6 +17,7 @@
   canvas#stage { object-fit:cover; }
   canvas#ui { pointer-events:none; }
   .hidden { display:none !important; }
+  #video { position:fixed; left:0; top:0; width:2px; height:2px; opacity:.01; pointer-events:none; }
 
   .btn { font:italic 700 22px "Fraunces", Georgia, serif; color:var(--ink); background:var(--paper);
     border:2px solid var(--ink); border-radius:999px; padding:10px 26px; cursor:pointer;
@@ -49,13 +50,13 @@
   #bar label { font:700 26px "Gaegu", cursive; display:flex; align-items:center; gap:6px; cursor:pointer; }
   #bar input[type=checkbox] { width:20px; height:20px; accent-color:var(--red); }
   #thumbs { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); display:flex; gap:10px; }
-  #thumbs .t { width:min(112px,14vw); height:calc(min(112px,14vw) * .5625); background:rgba(251,246,236,.25); border:3px solid var(--paper);
+  #thumbs .t { width:min(112px,14vw); height:calc(min(112px,14vw) * var(--ta, .5625)); background:rgba(251,246,236,.25); border:3px solid var(--paper);
     border-radius:4px; overflow:hidden; box-shadow:2px 2px 0 var(--red); }
   #thumbs .t canvas { width:100%; height:100%; display:block; }
 
   /* result */
   #result { position:fixed; inset:0; background:#b9b2a7; display:flex; flex-direction:column;
-    align-items:center; justify-content:flex-start; perspective:1400px; padding:14px 16px 0; overflow:hidden; }
+    align-items:center; justify-content:center; perspective:1400px; padding:14px 16px 0; overflow:hidden; }
   #bg { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
   #scene { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; }
   #slide { position:relative; z-index:2; }
@@ -69,7 +70,7 @@
   #actions { position:fixed; left:0; right:0; bottom:0; z-index:3; display:flex; gap:14px; flex-wrap:wrap; justify-content:center; padding:26px 16px 18px; background:linear-gradient(to top, rgba(96,86,78,.7) 55%, rgba(96,86,78,0)); }
   #actions .btn { font-size:21px; padding:8px 20px; }
   @media (max-width:700px) {
-    .card h1 { white-space:normal; font-size:21vw; margin-top:90px; }
+    .card h1 { white-space:normal; font-size:18vw; margin-top:90px; }
     .card .sub { font-size:13px; letter-spacing:.24em; }
     .btn.big { font-size:22px; padding:10px 24px; }
     #bar { bottom:max(14px, env(safe-area-inset-bottom)); gap:10px; padding:10px 14px; }
@@ -112,7 +113,7 @@
   <canvas id="bg"></canvas>
   <div id="scene">
     <div id="slide"><div id="print"></div></div>
-    <canvas id="env" width="700" height="400"></canvas>
+    <canvas id="env" width="700" height="460"></canvas>
   </div>
   <div id="actions">
     <button class="btn" id="dlStrip">download strip</button>
@@ -122,11 +123,11 @@
   </div>
 </div>
 
-<video id="video" playsinline muted autoplay class="hidden"></video>
+<video id="video" playsinline muted autoplay></video>
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
-const SW = 1920, SH = 1080, PW = 640, PH = 360;
+let SW = 1920, SH = 1080, PW = 640, PH = 360, PORTRAIT = false;
 const INK = '#22201f', PAPER = '#fbf6ec', RED = '#cf2f3a', GOLD = '#d9a63a';
 
 const SETS = {
@@ -360,13 +361,17 @@ const S = { running: false, paused: true, mistletoe: false, prompt: null, count:
 let photos = [], frameJobs = [];
 const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 
-function visible() { // part of the 1920x1080 stage that's on screen
-  const w = innerWidth, h = innerHeight, s = Math.max(w / SW, h / SH);
-  const vw = w / s;
-  return { x0: (SW - vw) / 2, y0: (SH - h / s) / 2, w: vw, h: h / s };
+function stageFit() { return Math.abs(SW / SH - innerWidth / innerHeight) / (SW / SH) > .2 ? 'contain' : 'cover'; }
+function stageRect() { // where the stage sits on screen
+  const w = innerWidth, h = innerHeight, s = stageFit() === 'contain' ? Math.min(w / SW, h / SH) : Math.max(w / SW, h / SH);
+  return { x: (w - SW * s) / 2, y: (h - SH * s) / 2, w: SW * s, h: SH * s, s };
+}
+function visible() { // part of the stage that's on screen
+  const r = stageRect(), x0 = Math.max(0, -r.x / r.s), y0 = Math.max(0, -r.y / r.s);
+  return { x0, y0, w: SW - 2 * x0, h: SH - 2 * y0 };
 }
 function sizeUI() { const d = devicePixelRatio || 1; ui.width = innerWidth * d; ui.height = innerHeight * d; uctx.setTransform(d, 0, 0, d, 0, 0); }
-addEventListener('resize', () => { sizeUI(); drawDeco(); });
+addEventListener('resize', () => { sizeUI(); drawDeco(); stage.style.objectFit = stageFit(); });
 
 /* snow lives on the stage, so it's in the photos */
 const flakes = Array.from({ length: 150 }, () => newFlake(true));
@@ -383,22 +388,44 @@ const grainC = document.createElement('canvas'); grainC.width = grainC.height = 
 const lights = Array.from({ length: 16 }, (_, i) => ({ x: Math.random() * SW, y: Math.random() * SH, r: 28 + Math.random() * 70,
   ph: Math.random() * 6.28, sp: .15 + Math.random() * .3, c: [[255, 244, 222], [255, 110, 110], [190, 230, 205], [255, 214, 140]][i % 4] }));
 function fadeC(x, y) { // 0 in the middle of the frame (where the face is), 1 toward the edges
-  const dx = (x - SW / 2) / (SW * .23), dy = (y - SH * .55) / (SH * .52), d = Math.hypot(dx, dy);
+  const dx = (x - SW / 2) / (SW * (PORTRAIT ? .32 : .23)), dy = (y - SH * .55) / (SH * .52), d = Math.hypot(dx, dy);
   return Math.min(1, Math.max(0, (d - .8) / .4));
 }
+const vidC = document.createElement('canvas'), vctx = vidC.getContext('2d');
+let haveFrame = false;
+function pullVideo() { // keep the last good camera frame so a hiccup never gives a black photo
+  if (video.readyState < 2 || !video.videoWidth) return;
+  const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(SW / vw, SH / vh), dw = vw * s, dh = vh * s;
+  vctx.save(); vctx.translate(SW, 0); vctx.scale(-1, 1); vctx.drawImage(video, (SW - dw) / 2, (SH - dh) / 2, dw, dh); vctx.restore();
+  haveFrame = true;
+}
+const mkLights = () => Array.from({ length: 16 }, (_, i) => ({ x: Math.random() * SW, y: Math.random() * SH, r: 28 + Math.random() * 70,
+  ph: Math.random() * 6.28, sp: .15 + Math.random() * .3, c: [[255, 244, 222], [255, 110, 110], [190, 230, 205], [255, 214, 140]][i % 4] }));
+function configure(portrait) { // portrait phones: 3:4 photos so the preview matches the result
+  PORTRAIT = portrait;
+  if (portrait) { SW = 1080; SH = 1440; PW = 480; PH = 640; } else { SW = 1920; SH = 1080; PW = 640; PH = 360; }
+  stage.width = vidC.width = SW; stage.height = vidC.height = SH;
+  grabCanvas.width = PW; grabCanvas.height = PH;
+  bloomC.width = 96; bloomC.height = Math.round(96 * SH / SW);
+  flakes.splice(0, flakes.length, ...Array.from({ length: portrait ? 80 : 150 }, () => newFlake(true)));
+  lights.splice(0, lights.length, ...mkLights());
+  document.documentElement.style.setProperty('--ta', PH / PW);
+  stage.style.objectFit = stageFit(); haveFrame = false;
+}
 function dreamy(c, now) {
-  bloomX.drawImage(stage, 0, 0, 96, 54);
+  bloomX.drawImage(stage, 0, 0, bloomC.width, bloomC.height);
   c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-  c.globalCompositeOperation = 'screen'; c.globalAlpha = .3; c.drawImage(bloomC, 0, 0, SW, SH); // soft glow
-  c.globalAlpha = .32; c.globalCompositeOperation = 'saturation'; c.fillStyle = 'hsl(0,0%,50%)'; c.fillRect(0, 0, SW, SH); // muted colour
-  c.globalAlpha = 1; c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(66,122,94,.42)'; c.fillRect(0, 0, SW, SH); // green-teal cast
+  c.globalCompositeOperation = 'screen'; c.globalAlpha = .38; c.drawImage(bloomC, 0, 0, SW, SH); // soft glow
+  c.globalAlpha = .5; c.globalCompositeOperation = 'saturation'; c.fillStyle = 'hsl(0,0%,50%)'; c.fillRect(0, 0, SW, SH); // muted colour
+  c.globalAlpha = 1; c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(58,126,92,.6)'; c.fillRect(0, 0, SW, SH); // green-teal cast
+  c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3; c.drawImage(stage, 0, 0); c.globalAlpha = 1; // film contrast
   c.globalCompositeOperation = 'overlay'; c.fillStyle = 'rgba(255,118,108,.09)'; c.fillRect(0, 0, SW, SH); // keep reds warm
   c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,42,40,.13)'; c.fillRect(0, 0, SW, SH); // faded blacks
   c.globalCompositeOperation = 'source-over';
   const v = c.createRadialGradient(SW / 2, SH / 2, SH * .3, SW / 2, SH / 2, SW * .6);
   v.addColorStop(0, 'rgba(12,30,24,0)'); v.addColorStop(1, 'rgba(12,30,24,.58)');
   c.fillStyle = v; c.fillRect(0, 0, SW, SH);
-  c.globalCompositeOperation = 'overlay'; c.globalAlpha = .24;
+  c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3;
   const ox = Math.floor(Math.random() * 256), oy = Math.floor(Math.random() * 256);
   c.fillStyle = c.createPattern(grainC, 'repeat'); c.save(); c.translate(-ox, -oy); c.fillRect(ox, oy, SW, SH); c.restore();
   c.globalAlpha = 1; c.globalCompositeOperation = 'screen';
@@ -411,12 +438,7 @@ function dreamy(c, now) {
 }
 function drawStage(now, dt) {
   sctx.fillStyle = '#2a2624'; sctx.fillRect(0, 0, SW, SH);
-  if (video.readyState >= 2 && video.videoWidth) {
-    const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(SW / vw, SH / vh);
-    const dw = vw * s, dh = vh * s;
-    sctx.save(); sctx.translate(SW, 0); sctx.scale(-1, 1);
-    sctx.drawImage(video, (SW - dw) / 2, (SH - dh) / 2, dw, dh); sctx.restore();
-  }
+  pullVideo(); if (haveFrame) sctx.drawImage(vidC, 0, 0);
   dreamy(sctx, now);
   for (const f of flakes) {
     f.y += f.v * dt; f.ph += dt * 1.2;
@@ -428,7 +450,7 @@ function drawStage(now, dt) {
     sctx.beginPath(); sctx.arc(x, f.y, f.r, 0, Math.PI * 2);
     sctx.fillStyle = `rgba(255,252,246,${(.55 + f.r / 16) * fa})`; sctx.fill();
   }
-  if (S.mistletoe) { const v = visible(); drawMistletoe(sctx, SW / 2, v.y0 - 4, 1.8); }
+  if (S.mistletoe) { const v = visible(); drawMistletoe(sctx, SW / 2, v.y0 - 4, PORTRAIT ? 1.5 : 1.8); }
 }
 
 function lettering(text, x, y, px, font, align = 'center') {
@@ -439,18 +461,21 @@ function lettering(text, x, y, px, font, align = 'center') {
   uctx.fillStyle = '#fff'; uctx.fillText(text, x, y);
 }
 function drawUI(now) {
-  const w = innerWidth, h = innerHeight;
-  uctx.clearRect(0, 0, w, h);
+  const w = innerWidth, h = innerHeight; uctx.clearRect(0, 0, w, h);
+  const R = stageRect(), x0 = Math.max(0, R.x), y0 = Math.max(0, R.y), x1 = Math.min(w, R.x + R.w), y1 = Math.min(h, R.y + R.h), vw = x1 - x0, vh = y1 - y0;
   if (S.prompt) {
-    let px = Math.min(110, w * .1);
-    uctx.font = `700 ${px}px "Gaegu"`;
-    while (uctx.measureText(S.prompt).width > w * .88 && px > 30) { px -= 4; uctx.font = `700 ${px}px "Gaegu"`; }
-    lettering(S.prompt, w / 2, h * .22, px, '700 {px}px "Gaegu"');
+    let px = Math.min(110, Math.max(40, vw * .1)), lines;
+    const setF = () => { uctx.font = `700 ${px}px "Gaegu"`; };
+    const wrap = (t) => { const out = ['']; for (const wd of t.split(' ')) { const cand = (out[out.length - 1] + ' ' + wd).trim();
+      if (uctx.measureText(cand).width > vw * .9 && out[out.length - 1]) out.push(wd); else out[out.length - 1] = cand; } return out; };
+    setF(); lines = wrap(S.prompt);
+    while (lines.length > 2 && px > 28) { px -= 4; setF(); lines = wrap(S.prompt); }
+    lines.forEach((ln, i) => lettering(ln, x0 + vw / 2, y0 + vh * .17 + i * px * 1.05, px, '700 {px}px "Gaegu"'));
   }
   if (S.count) {
     const t = Math.min(1, (now - S.countAt) / 220), sc = 1.35 - .35 * (1 - Math.pow(1 - t, 3));
-    const px = Math.min(170, Math.max(90, w * .12)) * sc;
-    lettering(String(S.count), w - 40 - px * .3, 40 + px * .55, px, 'italic 900 {px}px "Fraunces"', 'right');
+    const px = Math.min(170, Math.max(70, vw * .12)) * sc;
+    lettering(String(S.count), x1 - 30 - px * .3, y0 + 30 + px * .55, px, 'italic 900 {px}px "Fraunces"', 'right');
   }
   const fa = 1 - (now - S.flashAt) / 380;
   if (fa > 0) { uctx.fillStyle = `rgba(255,255,255,${Math.min(1, fa * 1.2)})`; uctx.fillRect(0, 0, w, h); }
@@ -510,8 +535,11 @@ $('cam').onclick = async () => {
     await ac.resume();
   } catch {}
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
-      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: 'user' } });
+    const portrait = innerHeight > innerWidth * 1.1;
+    configure(portrait);
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: portrait
+      ? { width: { ideal: 1080 }, height: { ideal: 1440 }, aspectRatio: { ideal: 3 / 4 }, frameRate: { ideal: 30 }, facingMode: 'user' }
+      : { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 }, facingMode: 'user' } });
     video.srcObject = stream; await video.play();
     if (hasRVFC) { const cb = () => { S.newFrame = true; video.requestVideoFrameCallback(cb); }; video.requestVideoFrameCallback(cb); }
     await fontsReady;
@@ -555,8 +583,8 @@ async function runBooth() {
     S.count = 0; S.prompt = null;
     if (liveOn) await sleep(750);
     S.grabPose = -1;
-    const tc = document.createElement('canvas'); tc.width = 224; tc.height = 126;
-    tc.getContext('2d').drawImage(photos[i], 0, 0, 224, 126); th.children[i].appendChild(tc);
+    const tc = document.createElement('canvas'); tc.width = 224; tc.height = Math.round(224 * PH / PW);
+    tc.getContext('2d').drawImage(photos[i], 0, 0, tc.width, tc.height); th.children[i].appendChild(tc);
   }
   S.mistletoe = false;
   chime();
@@ -566,7 +594,7 @@ async function runBooth() {
 /* ---------- strip ---------- */
 const PAD = 70, CAP = 62, HEAD = 300, FOOT = 440;
 function layout(n) { // 4 photos: one tall column. 6 photos: 2 columns x 3 rows
-  const cols = n > 4 ? 2 : 1, rows = Math.ceil(n / cols), GX = 34;
+  const cols = PORTRAIT ? (n > 4 ? 3 : 2) : (n > 4 ? 2 : 1), rows = Math.ceil(n / cols), GX = 34;
   const W = PAD * 2 + cols * PW + (cols - 1) * GX, rects = [];
   for (let i = 0; i < n; i++) rects.push({ x: PAD + (i % cols) * (PW + GX), y: HEAD + Math.floor(i / cols) * (PH + CAP) });
   const footY = HEAD + rows * (PH + CAP) - 10;
@@ -645,10 +673,11 @@ $('result').addEventListener('mouseleave', () => { $('print').style.transform = 
 function fitScene() { // whole strip + envelope on one screen, no scrolling
   if (!stripCanvas) return;
   const ar = stripCanvas.height / stripCanvas.width, avail = innerHeight - 14 - ($('actions').offsetHeight || 92) - 6;
-  const sw = Math.max(120, Math.min(avail / (ar + .36), innerWidth * .6, 640));
+  $('result').style.paddingBottom = ($('actions').offsetHeight || 92) + 8 + 'px';
+  const sw = Math.max(120, Math.min(avail / (ar + .5), innerWidth * .6, 640));
   stripCanvas.style.width = sw + 'px';
   const ew = sw * 1.5, env = $('env');
-  env.style.width = ew + 'px'; env.style.marginTop = -(ew * 400 / 700 * .58) + 'px';
+  env.style.width = ew + 'px'; env.style.marginTop = -(ew * 460 / 700 * .5) + 'px';
   $('scene').style.width = ew + 'px';
 }
 addEventListener('resize', () => { if (!$('result').classList.contains('hidden')) { drawScene(); fitScene(); } });
@@ -685,20 +714,23 @@ function drawScene() {
   const v = c.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(30,24,20,.35)');
   c.fillStyle = v; c.fillRect(0, 0, w, h);
   // envelope
-  const e = $('env').getContext('2d'), W = 700, H = 400; e.clearRect(0, 0, W, H);
-  e.fillStyle = '#9d2028'; e.beginPath(); e.moveTo(20, 120); e.lineTo(680, 120); e.lineTo(350, 6); e.closePath(); e.fill();
-  const eg = e.createLinearGradient(0, 120, 0, 392); eg.addColorStop(0, '#c4303a'); eg.addColorStop(1, '#a8242d');
-  e.fillStyle = eg; e.fillRect(20, 120, 660, 272);
-  e.fillStyle = '#d03b44'; e.beginPath(); e.moveTo(20, 120); e.lineTo(20, 392); e.lineTo(350, 262); e.closePath(); e.fill();
-  e.beginPath(); e.moveTo(680, 120); e.lineTo(680, 392); e.lineTo(350, 262); e.closePath(); e.fill();
-  e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 392); e.lineTo(680, 392); e.lineTo(350, 262); e.closePath(); e.fill();
-  e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 392); e.lineTo(350, 262); e.lineTo(680, 392); e.moveTo(20, 120); e.lineTo(350, 262); e.lineTo(680, 120); e.stroke();
-  const rr = mulberry(4); for (let i = 0; i < 2200; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 6 + rr() * 386, 1.6, 1.6); }
-  const lab = setKey === 'classic' ? ['merry christmas', 'love always'] : ['last christmas', 'every christmas'];
-  e.save(); e.translate(350, 322); e.rotate(-.012);
+  const e = $('env').getContext('2d'), W = 700, H = 460; e.clearRect(0, 0, W, H);
+  e.fillStyle = '#9d2028'; e.beginPath(); e.moveTo(20, 130); e.lineTo(680, 130); e.lineTo(350, 8); e.closePath(); e.fill();
+  const eg = e.createLinearGradient(0, 130, 0, 452); eg.addColorStop(0, '#c4303a'); eg.addColorStop(1, '#a8242d');
+  e.fillStyle = eg; e.fillRect(20, 130, 660, 322);
+  e.fillStyle = '#d03b44'; e.beginPath(); e.moveTo(20, 130); e.lineTo(20, 452); e.lineTo(350, 300); e.closePath(); e.fill();
+  e.beginPath(); e.moveTo(680, 130); e.lineTo(680, 452); e.lineTo(350, 300); e.closePath(); e.fill();
+  e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 452); e.lineTo(680, 452); e.lineTo(350, 300); e.closePath(); e.fill();
+  e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 452); e.lineTo(350, 300); e.lineTo(680, 452); e.moveTo(20, 130); e.lineTo(350, 300); e.lineTo(680, 130); e.stroke();
+  const rr = mulberry(4); for (let i = 0; i < 2600; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 8 + rr() * 444, 1.6, 1.6); }
+  const to = $('to').value.trim(), from = $('from').value.trim();
+  const lab = (to || from) ? [to ? `for ${to}` : SETS[setKey].title.toLowerCase(), from ? `love, ${from}` : 'with love']
+    : setKey === 'classic' ? ['merry christmas', 'love always'] : ['last christmas', 'every christmas'];
+  e.save(); e.translate(350, 384); e.rotate(-.012);
   e.shadowColor = 'rgba(40,0,8,.4)'; e.shadowBlur = 8; e.shadowOffsetY = 3; e.fillStyle = '#f4efe4'; e.fillRect(-200, -52, 400, 104); e.shadowColor = 'transparent';
   e.strokeStyle = 'rgba(96,86,76,.7)'; e.lineWidth = 1.6; e.setLineDash([7, 5]); e.strokeRect(-190, -43, 380, 86); e.setLineDash([]);
-  e.fillStyle = '#2b2b3a'; e.textAlign = 'center'; e.font = '46px "Italianno"'; e.fillText(lab[0], 0, -2); e.font = '40px "Italianno"'; e.fillText(lab[1], 0, 36);
+  e.fillStyle = '#2b2b3a'; e.textAlign = 'center';
+  [[lab[0], 46, -2], [lab[1], 40, 36]].forEach(([t, px, y]) => { e.font = `${px}px "Italianno"`; while (e.measureText(t).width > 350 && px > 20) { px -= 2; e.font = `${px}px "Italianno"`; } e.fillText(t, 0, y); });
   e.strokeStyle = 'rgba(96,86,76,.6)'; e.beginPath(); e.moveTo(196, 38); e.quadraticCurveTo(214, 52, 206, 74); e.stroke();
   e.restore();
 }
