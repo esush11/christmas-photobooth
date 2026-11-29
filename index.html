@@ -370,12 +370,12 @@ function visible() { // part of the stage that's on screen
   const r = stageRect(), x0 = Math.max(0, -r.x / r.s), y0 = Math.max(0, -r.y / r.s);
   return { x0, y0, w: SW - 2 * x0, h: SH - 2 * y0 };
 }
-function sizeUI() { const d = devicePixelRatio || 1; ui.width = innerWidth * d; ui.height = innerHeight * d; uctx.setTransform(d, 0, 0, d, 0, 0); }
+function sizeUI() { const d = Math.min(2, devicePixelRatio || 1); ui.width = innerWidth * d; ui.height = innerHeight * d; uctx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', () => { sizeUI(); drawDeco(); stage.style.objectFit = stageFit(); });
 
 /* snow lives on the stage, so it's in the photos */
 const flakes = Array.from({ length: 150 }, () => newFlake(true));
-function newFlake(any) { return { x: Math.random() * SW, y: any ? Math.random() * SH : -10, r: 2 + Math.random() * 5,
+function newFlake(any) { return { x: Math.random() * SW, y: any ? Math.random() * SH : -10, r: (2 + Math.random() * 5) * (PORTRAIT ? .7 : 1),
   v: 45 + Math.random() * 75, ph: Math.random() * 6.28, sw: 10 + Math.random() * 25 }; }
 
 /* dreamy film look: bloom, warm fade, vignette, grain, glowing lights */
@@ -399,11 +399,11 @@ function pullVideo() { // keep the last good camera frame so a hiccup never give
   vctx.save(); vctx.translate(SW, 0); vctx.scale(-1, 1); vctx.drawImage(video, (SW - dw) / 2, (SH - dh) / 2, dw, dh); vctx.restore();
   haveFrame = true;
 }
-const mkLights = () => Array.from({ length: 16 }, (_, i) => ({ x: Math.random() * SW, y: Math.random() * SH, r: 28 + Math.random() * 70,
+const mkLights = () => Array.from({ length: 16 }, (_, i) => ({ x: Math.random() * SW, y: Math.random() * SH, r: (28 + Math.random() * 70) * (PORTRAIT ? .7 : 1),
   ph: Math.random() * 6.28, sp: .15 + Math.random() * .3, c: [[255, 244, 222], [255, 110, 110], [190, 230, 205], [255, 214, 140]][i % 4] }));
 function configure(portrait) { // portrait phones: 3:4 photos so the preview matches the result
   PORTRAIT = portrait;
-  if (portrait) { SW = 1080; SH = 1440; PW = 480; PH = 640; } else { SW = 1920; SH = 1080; PW = 640; PH = 360; }
+  if (portrait) { SW = 720; SH = 960; PW = 480; PH = 640; } else { SW = 1920; SH = 1080; PW = 640; PH = 360; }
   stage.width = vidC.width = SW; stage.height = vidC.height = SH;
   grabCanvas.width = PW; grabCanvas.height = PH;
   bloomC.width = 96; bloomC.height = Math.round(96 * SH / SW);
@@ -418,7 +418,7 @@ function dreamy(c, now) {
   c.globalCompositeOperation = 'screen'; c.globalAlpha = .38; c.drawImage(bloomC, 0, 0, SW, SH); // soft glow
   c.globalAlpha = .5; c.globalCompositeOperation = 'saturation'; c.fillStyle = 'hsl(0,0%,50%)'; c.fillRect(0, 0, SW, SH); // muted colour
   c.globalAlpha = 1; c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(58,126,92,.6)'; c.fillRect(0, 0, SW, SH); // green-teal cast
-  c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3; c.drawImage(stage, 0, 0); c.globalAlpha = 1; // film contrast
+  c.globalCompositeOperation = 'overlay'; c.globalAlpha = .3; if (haveFrame) c.drawImage(vidC, 0, 0); c.globalAlpha = 1; // film contrast
   c.globalCompositeOperation = 'overlay'; c.fillStyle = 'rgba(255,118,108,.09)'; c.fillRect(0, 0, SW, SH); // keep reds warm
   c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,42,40,.13)'; c.fillRect(0, 0, SW, SH); // faded blacks
   c.globalCompositeOperation = 'source-over';
@@ -450,7 +450,7 @@ function drawStage(now, dt) {
     sctx.beginPath(); sctx.arc(x, f.y, f.r, 0, Math.PI * 2);
     sctx.fillStyle = `rgba(255,252,246,${(.55 + f.r / 16) * fa})`; sctx.fill();
   }
-  if (S.mistletoe) { const v = visible(); drawMistletoe(sctx, SW / 2, v.y0 - 4, PORTRAIT ? 1.5 : 1.8); }
+  if (S.mistletoe) { const v = visible(); drawMistletoe(sctx, SW / 2, v.y0 - 4, PORTRAIT ? 1 : 1.8); }
 }
 
 function lettering(text, x, y, px, font, align = 'center') {
@@ -483,6 +483,7 @@ function drawUI(now) {
 
 let last = performance.now();
 function loop(now) {
+  if (now - last < 28) { requestAnimationFrame(loop); return; }
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (!S.paused) {
     drawStage(now, dt);
@@ -492,7 +493,7 @@ function loop(now) {
       photos[S.captureReq.i] = p; S.flashAt = now; shutter();
       const r = S.captureReq; S.captureReq = null; r.resolve();
     }
-    if (S.grabPose >= 0 && (hasRVFC ? S.newFrame : true) && now - S.lastGrab >= 31) {
+    if (S.grabPose >= 0 && (hasRVFC ? S.newFrame : true) && now - S.lastGrab >= 60) {
       S.lastGrab = now; S.newFrame = false;
       gctx.drawImage(stage, 0, 0, PW, PH);
       const i = S.grabPose;
@@ -506,7 +507,7 @@ function loop(now) {
 /* ---------- start ---------- */
 const deco = $('deco');
 function drawDeco() {
-  const d = devicePixelRatio || 1, w = innerWidth, h = innerHeight; deco.width = w * d; deco.height = h * d;
+  const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; deco.width = w * d; deco.height = h * d;
   const c = deco.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
   glitterBg(c, w, h, 31);
   const bh = Math.max(70, Math.min(110, h * .12));
@@ -776,19 +777,20 @@ async function developLive() {
 function recordBounce(base, frames, D, acceptAnyway) {
   return new Promise((resolve, reject) => {
     const L = layout(frames.length);
-    const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+    const k = Math.min(1, 1280 / base.height), c = document.createElement('canvas');
+    c.width = Math.round(base.width * k / 2) * 2; c.height = Math.round(base.height * k / 2) * 2; // even sizes, phone-friendly
     const ctx = c.getContext('2d');
     const draw = (phase) => {
-      ctx.drawImage(base, 0, 0);
+      ctx.drawImage(base, 0, 0, c.width, c.height);
       const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase);
       frames.forEach((fr, i) => { if (!fr.length) return;
-        ctx.drawImage(fr[Math.round(u * (fr.length - 1))], L.rects[i].x, L.rects[i].y, PW, PH); });
+        ctx.drawImage(fr[Math.round(u * (fr.length - 1))], L.rects[i].x * k, L.rects[i].y * k, PW * k, PH * k); });
     };
     draw(0);
     const mime = pickMime();
     if (!mime || !c.captureStream) return reject(new Error('MediaRecorder not supported'));
     const stream = c.captureStream(30);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8e6 });
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4e6 });
     const chunks = []; let bad = false;
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => { stream.getTracks().forEach((t) => t.stop());
