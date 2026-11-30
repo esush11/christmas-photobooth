@@ -502,12 +502,12 @@ function drawUI(now) {
   const w = innerWidth, h = innerHeight; uctx.clearRect(0, 0, w, h);
   const R = stageRect(), x0 = Math.max(0, R.x), y0 = Math.max(0, R.y), x1 = Math.min(w, R.x + R.w), y1 = Math.min(h, R.y + R.h), vw = x1 - x0, vh = y1 - y0;
   if (S.prompt) {
-    let px = Math.min(110, Math.max(40, vw * .1)), lines;
+    let px = Math.min(64, Math.max(26, vw * .06)), lines;
     const setF = () => { uctx.font = `700 ${px}px "Gaegu"`; };
     const wrap = (t) => { const out = ['']; for (const wd of t.split(' ')) { const cand = (out[out.length - 1] + ' ' + wd).trim();
       if (uctx.measureText(cand).width > vw * .9 && out[out.length - 1]) out.push(wd); else out[out.length - 1] = cand; } return out; };
     setF(); lines = wrap(S.prompt);
-    while (lines.length > 2 && px > 28) { px -= 4; setF(); lines = wrap(S.prompt); }
+    while (lines.length > 2 && px > 22) { px -= 4; setF(); lines = wrap(S.prompt); }
     lines.forEach((ln, i) => lettering(ln, x0 + vw / 2, y0 + vh * .17 + i * px * 1.05, px, '700 {px}px "Gaegu"'));
   }
   if (S.count) { // big pop-in number over the middle of the frame, with a pulse ring
