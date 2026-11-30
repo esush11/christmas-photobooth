@@ -80,6 +80,9 @@
   #actions > div.off { opacity:0; visibility:hidden; pointer-events:none; }
   #actions .btn { font-size:21px; padding:8px 20px; }
   .btn.primary { background:var(--red); color:#fff6dd; border-color:#4a0b16; box-shadow:3px 3px 0 #4a0b16; }
+  #fsBtn { position:fixed; top:10px; right:10px; z-index:8; width:44px; height:44px; border-radius:50%; border:2px solid var(--ink); background:var(--paper); color:var(--ink); box-shadow:2px 2px 0 var(--red); cursor:pointer; display:grid; place-items:center; padding:0; }
+  #fsBtn svg { width:22px; height:22px; }
+  #fsBtn:focus-visible { outline:3px solid var(--red); outline-offset:3px; }
   #toast { position:fixed; left:50%; bottom:130px; transform:translateX(-50%); z-index:9; max-width:90vw; text-align:center; font:700 24px "Gaegu",cursive; background:var(--paper); border:2px solid var(--ink); border-radius:14px; padding:6px 16px; box-shadow:3px 3px 0 var(--red); }
   #pola { position:fixed; left:50%; top:47%; z-index:6; pointer-events:none; background:#fbf6ec; padding:10px 10px 44px; box-shadow:0 14px 34px rgba(0,0,0,.5); border-radius:3px; opacity:0; }
   #pola canvas { display:block; width:100%; height:auto; }
@@ -153,6 +156,7 @@
     </div>
   </div>
 </div>
+<button id="fsBtn" class="hidden" aria-label="full screen" title="full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 <div id="toast" class="hidden"></div>
 <div id="pola" class="hidden"><canvas></canvas><span></span></div>
 </div>
@@ -1000,6 +1004,17 @@ $('again').onclick = $('again2').onclick = () => {
   $('bar').classList.remove('hidden');
   last = performance.now(); S.paused = false;
 };
+</script>
+<script>
+(() => { // full screen option (not offered where the browser can't, e.g. iPhone Safari)
+  const b = document.getElementById('fsBtn'), el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!req) return; b.classList.remove('hidden');
+  const on = () => document.fullscreenElement || document.webkitFullscreenElement;
+  b.onclick = () => { try { on() ? exit.call(document) : req.call(el); } catch (e) {} };
+  const sync = () => { const f = !!on(); b.setAttribute('aria-label', f ? 'exit full screen' : 'full screen'); b.title = b.getAttribute('aria-label'); b.firstElementChild.innerHTML = f ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'; };
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+})();
 </script>
 </body>
 </html>
