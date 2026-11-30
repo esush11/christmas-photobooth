@@ -58,24 +58,38 @@
   #result { position:fixed; inset:0; background:#b9b2a7; display:flex; flex-direction:column;
     align-items:center; justify-content:center; perspective:1400px; padding:14px 16px 0; overflow:hidden; }
   #bg { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
-  #scene { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; }
-  #slide { position:relative; z-index:2; }
-  #env { position:relative; z-index:1; height:auto; filter:drop-shadow(0 14px 18px rgba(40,20,15,.35)); }
-  #slide { animation: slidein .9s cubic-bezier(.2,.9,.25,1.05) both; }
-  @keyframes slidein { from { transform:translateY(110vh) rotate(6deg); } to { transform:none; } }
+  #scene { position:relative; z-index:1; }
+  #clip { position:absolute; left:0; top:0; overflow:hidden; z-index:2; }
+  #slide { position:absolute; top:0; will-change:transform; animation: rise .95s cubic-bezier(.2,.9,.25,1.05) both, sway 6s 1.1s ease-in-out infinite; }
+  .e { position:absolute; left:0; height:auto; pointer-events:none; }
+  #env { z-index:3; filter:drop-shadow(0 14px 18px rgba(40,20,15,.35)); }
+  #flap { z-index:1; transform-origin:50% 0; transform:perspective(900px) rotateX(180deg); filter:brightness(.8); }
+  #flap.shut { z-index:4; }
+  #stampC { z-index:5; opacity:0; transform-origin:87% 78%; }
+  #sealC { z-index:6; opacity:0; }
+  @keyframes rise { from { transform:translateY(var(--rise,60%)) rotate(4deg); } to { transform:none; } }
+  @keyframes sway { 0%,100% { transform:translateY(0) rotate(-.5deg); } 50% { transform:translateY(-7px) rotate(.6deg); } }
   #print { position:relative; transform:rotate(-1.6deg); transition:transform .25s ease-out;
     box-shadow:0 2px 3px rgba(0,0,0,.12), 0 18px 40px rgba(60,40,10,.25); line-height:0; }
   #print canvas { display:block; height:auto; }
   #print video { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  #actions { position:fixed; left:0; right:0; bottom:0; z-index:3; display:flex; gap:14px; flex-wrap:wrap; justify-content:center; padding:26px 16px 18px; background:linear-gradient(to top, rgba(96,86,78,.7) 55%, rgba(96,86,78,0)); }
+  #actions { position:fixed; left:0; right:0; bottom:0; z-index:3; display:grid; justify-items:center; padding:26px 16px 18px; background:linear-gradient(to top, rgba(96,86,78,.7) 55%, rgba(96,86,78,0)); }
+  #actions > div { grid-area:1/1; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; transition:opacity .35s; }
+  #actions > div.off { opacity:0; visibility:hidden; pointer-events:none; }
   #actions .btn { font-size:21px; padding:8px 20px; }
+  .btn.primary { background:var(--red); color:#fff6dd; border-color:#4a0b16; box-shadow:3px 3px 0 #4a0b16; }
+  #toast { position:fixed; left:50%; bottom:130px; transform:translateX(-50%); z-index:9; max-width:90vw; text-align:center; font:700 24px "Gaegu",cursive; background:var(--paper); border:2px solid var(--ink); border-radius:14px; padding:6px 16px; box-shadow:3px 3px 0 var(--red); }
+  #pola { position:fixed; left:50%; top:47%; z-index:6; pointer-events:none; background:#fbf6ec; padding:10px 10px 44px; box-shadow:0 14px 34px rgba(0,0,0,.5); border-radius:3px; opacity:0; }
+  #pola canvas { display:block; width:100%; height:auto; }
+  #pola span { position:absolute; bottom:8px; left:0; right:0; text-align:center; font:700 26px "Gaegu",cursive; color:#6a1120; }
   @media (max-width:700px) {
     .card h1 { white-space:normal; font-size:18vw; margin-top:90px; }
     .card .sub { font-size:13px; letter-spacing:.24em; }
     .btn.big { font-size:22px; padding:10px 24px; }
     #bar { bottom:max(14px, env(safe-area-inset-bottom)); gap:10px; padding:10px 14px; }
     #bar select { font-size:15px; }
-    #actions .btn { font-size:17px; padding:7px 14px; }
+    #actions .btn { font-size:16px; padding:7px 13px; }
+    #actions > div { gap:8px; }
     #thumbs { bottom:max(18px, env(safe-area-inset-bottom)); gap:6px; }
   }
 </style>
@@ -112,15 +126,33 @@
 <div id="result" class="hidden">
   <canvas id="bg"></canvas>
   <div id="scene">
-    <div id="slide"><div id="print"></div></div>
-    <canvas id="env" width="700" height="620"></canvas>
+    <canvas id="flap" class="e" width="700" height="255"></canvas>
+    <div id="clip"><div id="slide"><div id="print"></div></div></div>
+    <canvas id="env" class="e" width="700" height="620"></canvas>
+    <canvas id="stampC" class="e" width="700" height="620"></canvas>
+    <canvas id="sealC" class="e" width="200" height="200"></canvas>
   </div>
   <div id="actions">
-    <button class="btn" id="dlStrip">download strip</button>
-    <button class="btn" id="playLive">play the live strip</button>
-    <button class="btn" id="dlLive">download live strip</button>
-    <button class="btn" id="again">take more</button>
+    <div id="act1">
+      <button class="btn primary" id="sealBtn">seal &amp; send ✉</button>
+      <button class="btn" id="dlStrip">save strip</button>
+      <button class="btn" id="playLive">play live strip</button>
+      <button class="btn" id="dlLive" style="display:none">save live strip</button>
+      <button class="btn" id="again">take more</button>
+    </div>
+    <div id="act2" class="off">
+      <button class="btn primary" id="shareBtn">send it ✉</button>
+      <button class="btn primary" id="mailBtn">email it</button>
+      <button class="btn primary" id="smsBtn">text it</button>
+      <button class="btn" id="shareLive">send live strip</button>
+      <button class="btn" id="dlStrip2">save strip</button>
+      <button class="btn" id="dlLive2">save live strip</button>
+      <button class="btn" id="again2">make another</button>
+    </div>
   </div>
+</div>
+<div id="toast" class="hidden"></div>
+<div id="pola" class="hidden"><canvas></canvas><span></span></div>
 </div>
 
 <video id="video" playsinline muted autoplay></video>
@@ -472,10 +504,14 @@ function drawUI(now) {
     while (lines.length > 2 && px > 28) { px -= 4; setF(); lines = wrap(S.prompt); }
     lines.forEach((ln, i) => lettering(ln, x0 + vw / 2, y0 + vh * .17 + i * px * 1.05, px, '700 {px}px "Gaegu"'));
   }
-  if (S.count) {
-    const t = Math.min(1, (now - S.countAt) / 220), sc = 1.35 - .35 * (1 - Math.pow(1 - t, 3));
-    const px = Math.min(170, Math.max(70, vw * .12)) * sc;
-    lettering(String(S.count), x1 - 30 - px * .3, y0 + 30 + px * .55, px, 'italic 900 {px}px "Fraunces"', 'right');
+  if (S.count) { // big pop-in number over the middle of the frame, with a pulse ring
+    const age = now - S.countAt, t = Math.min(1, age / 260), pop = 1.5 - .5 * (1 - Math.pow(1 - t, 3));
+    const cx = x0 + vw / 2, cy = y0 + vh * .5, base = Math.min(vw * .5, vh * .32, 330), rt = Math.min(1, age / 650);
+    uctx.save();
+    uctx.strokeStyle = `rgba(255,246,221,${.6 * (1 - rt)})`; uctx.lineWidth = 6; uctx.beginPath(); uctx.arc(cx, cy, base * (.4 + .8 * rt), 0, 7); uctx.stroke();
+    uctx.globalAlpha = 1 - .5 * Math.max(0, (age - 380) / 400);
+    lettering(String(S.count), cx, cy, base * pop, 'italic 900 {px}px "Fraunces"', 'center');
+    uctx.restore();
   }
   const fa = 1 - (now - S.flashAt) / 380;
   if (fa > 0) { uctx.fillStyle = `rgba(255,255,255,${Math.min(1, fa * 1.2)})`; uctx.fillRect(0, 0, w, h); }
@@ -560,6 +596,22 @@ addEventListener('keydown', (e) => {
     e.preventDefault(); runBooth(); }
 });
 
+function polaroid(i, caption, slot) { // the photo pops up as a polaroid, then flies into its slot in the tray
+  const el = $('pola'), cv = el.querySelector('canvas'), w = Math.round(Math.min(innerWidth * .62, 330, innerHeight * .42 * PW / PH));
+  el.style.width = w + 'px'; cv.width = 360; cv.height = Math.round(360 * PH / PW);
+  cv.getContext('2d').drawImage(photos[i], 0, 0, cv.width, cv.height); el.querySelector('span').textContent = caption;
+  el.classList.remove('hidden');
+  const r = el.getBoundingClientRect(), t = slot.getBoundingClientRect();
+  const dx = t.left + t.width / 2 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2), sc = t.width / r.width;
+  const T = (x, y, s, rot) => `translate(-50%,-50%) translate(${x}px,${y}px) scale(${s}) rotate(${rot}deg)`;
+  const a = el.animate([
+    { transform: T(0, -50, .55, -10), opacity: 0 },
+    { transform: T(0, 0, 1.04, -2), opacity: 1, offset: .22 },
+    { transform: T(0, 0, 1, -3), opacity: 1, offset: .62 },
+    { transform: T(dx, dy, sc, 0), opacity: .9 }], { duration: 1500, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
+  return a.finished.catch(() => {}).then(() => { el.classList.add('hidden'); a.cancel(); });
+}
+
 let liveOn = true, setKey = 'classic';
 async function runBooth() {
   if (S.running) return; S.running = true;
@@ -574,7 +626,7 @@ async function runBooth() {
   for (let i = 0; i < n; i++) {
     S.mistletoe = i === n - 1;
     S.prompt = set.poses[i][0]; S.count = 0;
-    await sleep(i === 0 ? 1600 : 1100);
+    await sleep(i === 0 ? 1600 : 450);
     for (const c of [3, 2, 1]) {
       S.count = c; S.countAt = performance.now(); tick();
       if (c === 1 && liveOn) { S.lastGrab = 0; S.newFrame = true; S.grabPose = i; }
@@ -582,8 +634,10 @@ async function runBooth() {
     }
     await new Promise((resolve) => { S.captureReq = { i, resolve }; });
     S.count = 0; S.prompt = null;
+    const pp = polaroid(i, set.poses[i][1], th.children[i]);
     if (liveOn) await sleep(750);
     S.grabPose = -1;
+    await pp;
     const tc = document.createElement('canvas'); tc.width = 224; tc.height = Math.round(224 * PH / PW);
     tc.getContext('2d').drawImage(photos[i], 0, 0, tc.width, tc.height); th.children[i].appendChild(tc);
   }
@@ -660,11 +714,12 @@ function showResult() {
   const L = layout(photos.length);
   stripCanvas = document.createElement('canvas'); stripCanvas.width = L.W; stripCanvas.height = L.H;
   drawStrip(stripCanvas.getContext('2d'), 1, setKey, photos);
-  const pr = $('print'); pr.innerHTML = ''; pr.appendChild(stripCanvas);
+  const pr = $('print'); pr.innerHTML = ''; pr.appendChild(stripCanvas); pr.style.transform = '';
+  resetSealUI();
   const slide = $('slide'); slide.style.animation = 'none'; void slide.offsetWidth; slide.style.animation = '';
   $('result').classList.remove('hidden');
   drawScene(); fitScene();
-  ['playLive', 'dlLive'].forEach((id) => $(id).classList.toggle('hidden', !liveOn));
+  ['playLive', 'dlLive', 'dlLive2', 'shareLive'].forEach((id) => $(id).classList.toggle('hidden', !liveOn || (id === 'shareLive' && !CAN_SHARE)));
   if (liveOn) developLive();
 }
 
@@ -674,15 +729,23 @@ $('result').addEventListener('mousemove', (e) => {
 });
 $('result').addEventListener('mouseleave', () => { $('print').style.transform = ''; });
 
-function fitScene() { // whole strip + envelope on one screen, no scrolling
+const SC = { envTop: 0 };
+function fitScene() { // strip standing in the envelope + buttons on one screen, no scrolling
   if (!stripCanvas) return;
-  const ar = stripCanvas.height / stripCanvas.width, avail = innerHeight - 14 - ($('actions').offsetHeight || 92) - 6;
-  $('result').style.paddingBottom = ($('actions').offsetHeight || 92) + 8 + 'px';
-  const sw = Math.max(120, Math.min(avail / (ar + .72), innerWidth * .6, 640));
+  const res = $('actions').offsetHeight || 100, avail = innerHeight - 14 - res - 6, K = 2;
+  const ar = stripCanvas.height / stripCanvas.width, EH = K * 620 / 700, below = EH * (1 - 130 / 620);
+  $('result').style.paddingBottom = res + 8 + 'px';
+  const sw = Math.max(110, Math.min(avail / (ar + below), innerWidth * .94 / K, 640));
+  const sh = sw * ar, ew = sw * K, eh = ew * 620 / 700, pt = eh * 130 / 620, top = sh - pt;
+  SC.envTop = top; SC.sh = sh; SC.zoom = Math.max(1, Math.min(1.7, innerWidth * .86 / ew, avail / (1.3 * eh))); SC.shift = -SC.zoom * (top / 2 - .1008 * eh); // envelope moves to the middle (and grows) once the strip is inside
   stripCanvas.style.width = sw + 'px';
-  const ew = sw * 1.6, env = $('env');
-  env.style.width = ew + 'px'; env.style.marginTop = -(ew * 620 / 700 * .5) + 'px';
-  $('scene').style.width = ew + 'px';
+  const px = (el, o) => Object.assign(el.style, o);
+  px($('scene'), { width: ew + 'px', height: top + eh + 'px' });
+  px($('clip'), { width: ew + 'px', height: top + eh * 612 / 620 + 'px' });
+  px($('slide'), { left: (ew - sw) / 2 + 'px', width: sw + 'px' }); $('slide').style.setProperty('--rise', sh * .92 + 'px');
+  px($('env'), { top: top + 'px', width: ew + 'px' }); px($('stampC'), { top: top + 'px', width: ew + 'px' });
+  px($('flap'), { top: top + pt + 'px', width: ew + 'px' });
+  const sd = ew * .2; px($('sealC'), { width: sd + 'px', left: ew / 2 - sd / 2 + 'px', top: top + eh * 385 / 620 - sd / 2 + 'px' });
 }
 addEventListener('resize', () => { if (!$('result').classList.contains('hidden')) { drawScene(); fitScene(); } });
 function drawHolly(c, x, y, s, rot) {
@@ -697,6 +760,20 @@ function drawHolly(c, x, y, s, rot) {
     c.strokeStyle = 'rgba(210,235,190,.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -3); c.lineTo(0, -74); c.stroke(); c.restore(); }
   for (const [bx, by] of [[-7, 6], [8, 8], [0, 16]]) { const g = c.createRadialGradient(bx - 2, by - 3, 1, bx, by, 9);
     g.addColorStop(0, '#f0626b'); g.addColorStop(.6, '#b5222d'); g.addColorStop(1, '#6e0e18'); c.fillStyle = g; c.beginPath(); c.arc(bx, by, 8.5, 0, 7); c.fill(); }
+  c.restore();
+}
+function stamp(c, x, y, w, h, rot, kind) { // little perforated christmas stamp
+  c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(rot); c.translate(-w / 2, -h / 2);
+  c.shadowColor = 'rgba(40,0,8,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 2; c.fillStyle = '#f6ecd6'; c.fillRect(0, 0, w, h); c.shadowColor = 'transparent';
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i <= w; i += 9) { c.beginPath(); c.arc(i, 0, 3.2, 0, 7); c.fill(); c.beginPath(); c.arc(i, h, 3.2, 0, 7); c.fill(); }
+  for (let j = 0; j <= h; j += 9) { c.beginPath(); c.arc(0, j, 3.2, 0, 7); c.fill(); c.beginPath(); c.arc(w, j, 3.2, 0, 7); c.fill(); }
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = kind ? '#1d5238' : '#6a1120'; c.fillRect(8, 8, w - 16, h - 16);
+  c.save(); c.beginPath(); c.rect(8, 8, w - 16, h - 16); c.clip(); c.globalAlpha = .5; plaid(c, w, h); c.restore();
+  c.strokeStyle = '#e8c872'; c.lineWidth = 1.4; c.strokeRect(11, 11, w - 22, h - 22);
+  star5(c, w / 2, h * .42, w * .25, 0);
+  c.fillStyle = '#f1d98a'; c.font = '600 11px "Josefin Sans"'; spaced(c, 'MERRY XMAS', w / 2, h - 18, 1.6);
   c.restore();
 }
 function drawScene() {
@@ -717,9 +794,8 @@ function drawScene() {
   plaidBand(c, -30, -26, w + 60, 74, -.008);
   const v = c.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(30,24,20,.35)');
   c.fillStyle = v; c.fillRect(0, 0, w, h);
-  // envelope
+  // envelope front (flap, seal and stamps are separate layers so they can animate)
   const e = $('env').getContext('2d'), W = 700, H = 620; e.clearRect(0, 0, W, H);
-  e.fillStyle = '#9d2028'; e.beginPath(); e.moveTo(20, 130); e.lineTo(680, 130); e.lineTo(350, 8); e.closePath(); e.fill();
   const eg = e.createLinearGradient(0, 130, 0, 612); eg.addColorStop(0, '#c4303a'); eg.addColorStop(1, '#a8242d');
   e.fillStyle = eg; e.fillRect(20, 130, 660, 482);
   e.fillStyle = '#d03b44'; e.beginPath(); e.moveTo(20, 130); e.lineTo(20, 612); e.lineTo(350, 385); e.closePath(); e.fill();
@@ -727,6 +803,16 @@ function drawScene() {
   e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 612); e.lineTo(680, 612); e.lineTo(350, 385); e.closePath(); e.fill();
   e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 612); e.lineTo(350, 385); e.lineTo(680, 612); e.moveTo(20, 130); e.lineTo(350, 385); e.lineTo(680, 130); e.stroke();
   const rr = mulberry(4); for (let i = 0; i < 2600; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 8 + rr() * 604, 1.6, 1.6); }
+  { const f = $('flap').getContext('2d'); f.clearRect(0, 0, 700, 255);
+    const fg = f.createLinearGradient(0, 0, 0, 255); fg.addColorStop(0, '#b02a33'); fg.addColorStop(1, '#8e1c25');
+    f.fillStyle = fg; f.beginPath(); f.moveTo(20, 0); f.lineTo(680, 0); f.lineTo(350, 255); f.closePath(); f.fill();
+    const fr = mulberry(8); for (let i = 0; i < 1200; i++) { const x = 20 + fr() * 660, y = fr() * 255; f.fillStyle = fr() > .5 ? 'rgba(255,200,190,.1)' : 'rgba(60,0,8,.1)'; f.fillRect(x, y, 1.6, 1.6); }
+    f.strokeStyle = 'rgba(70,0,10,.4)'; f.lineWidth = 2.5; f.beginPath(); f.moveTo(20, 1); f.lineTo(350, 255); f.lineTo(680, 1); f.stroke(); }
+  { const g = $('sealC').getContext('2d'); g.clearRect(0, 0, 200, 200); waxSeal(g, 100, 100, 62); }
+  { const g = $('stampC').getContext('2d'); g.clearRect(0, 0, 700, 620);
+    g.strokeStyle = 'rgba(40,14,14,.5)'; g.lineWidth = 2.4; g.beginPath(); g.arc(548, 478, 34, 0, 7); g.moveTo(540, 478); g.arc(548, 478, 26, 0, 7); g.stroke();
+    g.beginPath(); for (let k = 0; k < 4; k++) { const y = 430 + k * 9; g.moveTo(430, y); for (let x = 430; x <= 520; x += 6) g.lineTo(x, y + Math.sin((x - 430) / 9 + k) * 3); } g.stroke();
+    stamp(g, 566, 430, 90, 110, .07, 0); }
   const { to, from } = getNames();
   const lab = (to || from) ? [to ? `to: ${to}` : SETS[setKey].title.toLowerCase(), from ? `from: ${from}` : 'with love']
     : setKey === 'classic' ? ['merry christmas', 'love always'] : ['last christmas', 'every christmas'];
@@ -738,16 +824,88 @@ function drawScene() {
   e.strokeStyle = 'rgba(96,86,76,.6)'; e.beginPath(); e.moveTo(196, 38); e.quadraticCurveTo(214, 52, 206, 74); e.stroke();
   e.restore();
 }
+const SITE = 'https://esush11.github.io/christmas-photobooth/';
+let sealed = false, sealing = false, stripBlobP = null;
+function toast(msg, ms = 3200) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms); }
+function resetSealUI() {
+  sealed = sealing = false; stripBlobP = null;
+  for (const id of ['slide', 'flap', 'sealC', 'stampC', 'scene']) $(id).getAnimations().forEach((a) => a.cancel());
+  $('flap').classList.remove('shut'); $('slide').style.animation = '';
+  $('act1').classList.remove('off'); $('act2').classList.add('off');
+}
+const sceneT = (extra = '') => `translateY(${SC.shift}px) scale(${SC.zoom}) ${extra}`;
+const done = (a) => a.finished.catch(() => {});
+function thunk(f = 120) { if (!ac) return; blip(f, ac.currentTime, .16, 'sine', .35); blip(f * 2.4, ac.currentTime, .05, 'square', .06); }
+async function sealAndSend() {
+  if (sealing || sealed || !stripCanvas) return; sealing = true;
+  if (liveVideo) { liveVideo.remove(); liveVideo = null; $('playLive').textContent = 'play live strip'; }
+  $('act1').classList.add('off');
+  const slide = $('slide'), flap = $('flap'), stampC = $('stampC'), sealC = $('sealC');
+  slide.style.animation = 'none'; $('print').style.transform = 'none';
+  const h = slide.offsetHeight;
+  $('scene').animate([{ transform: 'none' }, { transform: sceneT() }], { duration: 1600, easing: 'ease-in-out', fill: 'forwards' });
+  if (ac) { const t = ac.currentTime; [0, .12, .24, .36].forEach((o, i) => blip(520 - i * 60, t + o, .18, 'triangle', .1)); }
+  await done(slide.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-14px)', offset: .16 }, { transform: `translateY(${h + 10}px)` }],
+    { duration: 1250, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' }));
+  const fa = flap.animate([{ transform: 'perspective(900px) rotateX(180deg)', filter: 'brightness(.8)' },
+    { transform: 'perspective(900px) rotateX(90deg)', filter: 'brightness(.88)', offset: .5 },
+    { transform: 'perspective(900px) rotateX(0deg)', filter: 'brightness(1)' }], { duration: 850, easing: 'ease-in-out', fill: 'forwards' });
+  setTimeout(() => flap.classList.add('shut'), 425);
+  await done(fa); thunk(150);
+  const sa = sealC.animate([{ opacity: 0, transform: 'scale(2.4) rotate(-30deg)' }, { opacity: 1, transform: 'scale(.9) rotate(5deg)', offset: .62 }, { opacity: 1, transform: 'scale(1) rotate(0)' }],
+    { duration: 480, easing: 'ease-in', fill: 'forwards' });
+  await done(sa); thunk(100);
+  await sleep(220);
+  const st = stampC.animate([{ opacity: 0, transform: 'scale(2.3) rotate(-14deg)' }, { opacity: 1, transform: 'scale(.95) rotate(1deg)', offset: .7 }, { opacity: 1, transform: 'none' }],
+    { duration: 380, easing: 'ease-in', fill: 'forwards' });
+  await done(st); thunk(80);
+  chime();
+  $('scene').animate([{ transform: sceneT() }, { transform: sceneT('rotate(-1.5deg)').replace(/translateY\(([-\d.]+)px\)/, (m, v) => `translateY(${+v - 18}px)`), offset: .4 }, { transform: sceneT() }], { duration: 600, easing: 'ease-out' });
+  await sleep(450);
+  $('act2').classList.remove('off'); sealing = false; sealed = true;
+}
+$('sealBtn').onclick = sealAndSend;
+
+/* share: the phone's share sheet (Messages, Mail, Instagram...) when it can send files, otherwise mailto / sms */
+const CAN_SHARE = !!(navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'a.png', { type: 'image/png' })] }); } catch { return false; } })());
+$('shareBtn').classList.toggle('hidden', !CAN_SHARE); $('shareLive').classList.toggle('hidden', !CAN_SHARE);
+$('mailBtn').classList.toggle('hidden', CAN_SHARE); $('smsBtn').classList.toggle('hidden', CAN_SHARE);
+function getStripBlob() {
+  return stripBlobP || (stripBlobP = (async () => {
+    const L = layout(photos.length), c = document.createElement('canvas');
+    c.width = Math.round(L.W * 1.5); c.height = Math.round(L.H * 1.5);
+    drawStrip(c.getContext('2d'), 1.5, setKey, photos);
+    return encode(await createImageBitmap(c), 'image/png');
+  })());
+}
+const shareText = () => { const { to, from } = getNames(); return `${to ? `to ${to}: ` : ''}a little holiday photo strip${from ? ` from ${from}` : ''} 🎄`; };
+async function shareFile(file) {
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Merry Christmas', text: shareText() }); return true; } }
+  catch (e) { if (e.name === 'AbortError') return true; }
+  return false;
+}
+$('shareBtn').onclick = async () => {
+  const file = new File([await getStripBlob()], 'merry-christmas-strip.png', { type: 'image/png' });
+  if (!(await shareFile(file))) { download(URL.createObjectURL(file), file.name); toast('saved your strip — attach it to a message or post'); }
+};
+$('shareLive').onclick = async () => {
+  if (!liveURL) return toast('the live strip is still developing…');
+  const blob = await fetch(liveURL).then((r) => r.blob());
+  const file = new File([blob], `merry-christmas-live-strip.${liveExt}`, { type: blob.type || 'video/mp4' });
+  if (!(await shareFile(file))) { download(liveURL, file.name); toast('saved your live strip'); }
+};
+const mailBody = () => encodeURIComponent(`${shareText()}\n\nmake your own: ${SITE}`);
+$('mailBtn').onclick = () => { location.href = `mailto:?subject=${encodeURIComponent('a little christmas for you 🎄')}&body=${mailBody()}`; toast('save the strip first, then attach it to your email'); };
+$('smsBtn').onclick = () => { location.href = `sms:${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${mailBody()}`; toast('save the strip first, then attach it to your text'); };
+
 function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 
-$('dlStrip').onclick = async () => {
-  const L = layout(photos.length), c = document.createElement('canvas');
-  c.width = Math.round(L.W * 1.5); c.height = Math.round(L.H * 1.5);
-  drawStrip(c.getContext('2d'), 1.5, setKey, photos);
-  const blob = await encode(await createImageBitmap(c), 'image/png');
+const saveStrip = async () => {
+  const blob = await getStripBlob();
   const url = URL.createObjectURL(blob); download(url, `${SETS[setKey].title.toLowerCase().replace(' ', '-')}-strip.png`);
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
+$('dlStrip').onclick = $('dlStrip2').onclick = saveStrip;
 
 /* ---------- live strip ---------- */
 function pickMime() {
@@ -756,7 +914,7 @@ function pickMime() {
 }
 async function developLive() {
   const play = $('playLive'), dl = $('dlLive');
-  play.disabled = dl.disabled = true; play.textContent = 'developing the live strip…';
+  play.disabled = dl.disabled = $('dlLive2').disabled = true; play.textContent = 'developing…'; fitScene();
   const jobs = frameJobs, base = stripCanvas, key = setKey;
   livePromise = (async () => {
     const blobs = await Promise.all(jobs.map((arr) => Promise.all(arr)));
@@ -772,7 +930,8 @@ async function developLive() {
     if (base !== stripCanvas) return; // user moved on
     liveExt = blob.type.includes('mp4') ? 'mp4' : 'webm';
     liveURL = URL.createObjectURL(blob);
-    play.textContent = 'play the live strip'; play.disabled = dl.disabled = false;
+    play.textContent = 'play live strip'; fitScene(); play.disabled = dl.disabled = $('dlLive2').disabled = false;
+    if (!sealing && !sealed && !liveVideo && !$('result').classList.contains('hidden')) play.click(); // moving strip, like the reels
   } catch (e) {
     console.error(e); play.textContent = 'live strip unavailable';
   }
@@ -817,16 +976,16 @@ function recordBounce(base, frames, D, acceptAnyway) {
 
 $('playLive').onclick = () => {
   if (!liveURL) return;
-  if (liveVideo) { liveVideo.remove(); liveVideo = null; $('playLive').textContent = 'play the live strip'; return; }
+  if (liveVideo) { liveVideo.remove(); liveVideo = null; $('playLive').textContent = 'play live strip'; return; }
   liveVideo = document.createElement('video');
   Object.assign(liveVideo, { src: liveURL, loop: true, muted: true, playsInline: true, autoplay: true });
   liveVideo.setAttribute('playsinline', '');
   $('print').appendChild(liveVideo); liveVideo.play().catch(() => {});
-  $('playLive').textContent = 'show the still strip';
+  $('playLive').textContent = 'show still strip';
 };
-$('dlLive').onclick = () => { if (liveURL) download(liveURL, `${SETS[setKey].title.toLowerCase().replace(' ', '-')}-live-strip.${liveExt}`); };
+$('dlLive').onclick = $('dlLive2').onclick = () => { if (liveURL) download(liveURL, `${SETS[setKey].title.toLowerCase().replace(' ', '-')}-live-strip.${liveExt}`); };
 
-$('again').onclick = () => {
+$('again').onclick = $('again2').onclick = () => {
   $('result').classList.add('hidden');
   if (liveVideo) { liveVideo.remove(); liveVideo = null; }
   if (liveURL) { URL.revokeObjectURL(liveURL); liveURL = null; }
