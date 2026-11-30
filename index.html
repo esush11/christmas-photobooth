@@ -631,10 +631,10 @@ function drawStrip(c, k, setKeyArg, imgs) {
   const fy = L.footY;
   drawBow(c, cx, fy + 112, .62);
   star5(c, cx - 110, fy + 110, 14, .1); star5(c, cx + 110, fy + 110, 14, -.1); star5(c, cx + 150, fy + 84, 9, .3);
-  const to = $('to').value.trim(), from = $('from').value.trim();
+  const { to, from } = getNames();
   const lines = [];
-  if (to) lines.push(`for ${to}`);
-  lines.push(from ? `love, ${from}` : 'with love');
+  if (to) lines.push(`to: ${to}`);
+  lines.push(from ? `from: ${from}` : 'with love');
   c.fillStyle = '#f6e9d0'; c.font = '700 42px "Gaegu"'; c.textAlign = 'center';
   lines.forEach((t, i) => c.fillText(t, cx, fy + 200 + i * 46));
   c.fillStyle = '#e8c872'; c.font = '600 20px "Josefin Sans"';
@@ -649,6 +649,9 @@ function drawStrip(c, k, setKeyArg, imgs) {
   return L;
 }
 
+const NAMES = { to: '', from: '' };
+for (const k of ['to', 'from']) $(k).addEventListener('input', () => { NAMES[k] = $(k).value.trim(); });
+function getNames() { return { to: $('to').value.trim() || NAMES.to, from: $('from').value.trim() || NAMES.from }; }
 let stripCanvas = null, liveURL = null, liveExt = 'mp4', livePromise = null, liveVideo = null;
 function showResult() {
   S.paused = true; S.running = false;
@@ -724,8 +727,8 @@ function drawScene() {
   e.fillStyle = '#b3272f'; e.beginPath(); e.moveTo(20, 612); e.lineTo(680, 612); e.lineTo(350, 385); e.closePath(); e.fill();
   e.strokeStyle = 'rgba(70,0,10,.35)'; e.lineWidth = 2.5; e.beginPath(); e.moveTo(20, 612); e.lineTo(350, 385); e.lineTo(680, 612); e.moveTo(20, 130); e.lineTo(350, 385); e.lineTo(680, 130); e.stroke();
   const rr = mulberry(4); for (let i = 0; i < 2600; i++) { e.fillStyle = rr() > .5 ? 'rgba(255,200,190,.12)' : 'rgba(60,0,8,.12)'; e.fillRect(20 + rr() * 660, 8 + rr() * 604, 1.6, 1.6); }
-  const to = $('to').value.trim(), from = $('from').value.trim();
-  const lab = (to || from) ? [to ? `for ${to}` : SETS[setKey].title.toLowerCase(), from ? `love, ${from}` : 'with love']
+  const { to, from } = getNames();
+  const lab = (to || from) ? [to ? `to: ${to}` : SETS[setKey].title.toLowerCase(), from ? `from: ${from}` : 'with love']
     : setKey === 'classic' ? ['merry christmas', 'love always'] : ['last christmas', 'every christmas'];
   e.save(); e.translate(350, 520); e.rotate(-.012);
   e.shadowColor = 'rgba(40,0,8,.4)'; e.shadowBlur = 8; e.shadowOffsetY = 3; e.fillStyle = '#f4efe4'; e.fillRect(-200, -52, 400, 104); e.shadowColor = 'transparent';
